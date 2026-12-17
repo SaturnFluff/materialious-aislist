@@ -76,7 +76,7 @@ jobs:
               <li><a href="./materialious-combined.json">materialious-combined.json</a></li>
               <li><a href="./materialious-personal.json">materialious-personal.json</a> (personal blocklist only, &lt;1 KiB)</li>
             </ul>
-            <p>Derived from <a href="https://github.com/Override92/AiSList">Override92/AiSList</a> (<a href="https://aisloplist.com">aisloplist.com</a>) under <strong>CC BY-NC 4.0</strong>.</p>
+            <p>Derived from <a href="https://github.com/Override92/AiSList">Override92/AiSList</a> under <strong>CC BY-NC 4.0</strong>.</p>
           </body>
           </html>
           EOF

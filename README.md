@@ -4,7 +4,7 @@ Converts the community-maintained [Override92/AiSList](https://github.com/Overri
 
 ## Credits & License
 
-- **Upstream Data**: [Override92/AiSList](https://github.com/Override92/AiSList) ([aisloplist.com](https://aisloplist.com)) — licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
+- **Upstream Data**: [Override92/AiSList](https://github.com/Override92/AiSList) — licensed under **Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)**.
   - The generated `materialious-blocklist.json` and `materialious-combined.json` files are derived from `AiSList/aislist_blocklist.txt` and `AiSList/aislist_warnlist.txt` and remain subject to **CC BY-NC 4.0** (attribution required, non-commercial use only). See [LICENSE](LICENSE).
 
 ## Import into Materialious
