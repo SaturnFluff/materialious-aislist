@@ -15,6 +15,8 @@ Converts the community-maintained [Override92/AiSList](https://github.com/Overri
      `https://saturnfluff.github.io/materialious-aislist/materialious-blocklist.json`
    - Blocklist + Warnlist combined:
      `https://saturnfluff.github.io/materialious-aislist/materialious-combined.json`
+   - Personal blocklist only (tiny <1 KiB fallback for mobile/TV):
+     `https://saturnfluff.github.io/materialious-aislist/materialious-personal.json`
 3. *(Optional)* Enable **Automatically update filter from URL** (rebuilt daily at `06:00 UTC`).
 
 ## Optimizations Implemented

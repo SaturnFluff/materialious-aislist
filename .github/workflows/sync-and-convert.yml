@@ -62,6 +62,7 @@ jobs:
       - name: Convert AiSList to Materialious content filters
         run: |
           mkdir -p _site
+          python3 convert_aislist.py personal_blocklist.txt --handle-map handle_map.json -o _site/materialious-personal.json
           python3 convert_aislist.py personal_blocklist.txt upstream/aislist_blocklist.txt --handle-map handle_map.json -o _site/materialious-blocklist.json
           python3 convert_aislist.py personal_blocklist.txt upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt --handle-map handle_map.json -o _site/materialious-combined.json
           cat <<'EOF' > _site/index.html
@@ -73,6 +74,7 @@ jobs:
             <ul>
               <li><a href="./materialious-blocklist.json">materialious-blocklist.json</a></li>
               <li><a href="./materialious-combined.json">materialious-combined.json</a></li>
+              <li><a href="./materialious-personal.json">materialious-personal.json</a> (personal blocklist only, &lt;1 KiB)</li>
             </ul>
             <p>Derived from <a href="https://github.com/Override92/AiSList">Override92/AiSList</a> (<a href="https://aisloplist.com">aisloplist.com</a>) under <strong>CC BY-NC 4.0</strong>.</p>
           </body>
