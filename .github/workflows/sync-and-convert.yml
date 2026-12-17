@@ -1,0 +1,50 @@
+name: Sync AiSList and Convert for Materialious
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-convert:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fetch upstream AiSList lists
+        run: |
+          mkdir -p upstream
+          curl -fsSL -o upstream/aislist_blocklist.txt https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt
+          curl -fsSL -o upstream/aislist_warnlist.txt https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Convert AiSList to Materialious content filters
+        run: |
+          python3 convert_aislist.py upstream/aislist_blocklist.txt -o materialious-blocklist.json
+          python3 convert_aislist.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -o materialious-combined.json
+          rm -rf upstream
+
+      - name: Commit and push changes
+        run: |
+          git add materialious-blocklist.json materialious-combined.json
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "chore: sync AiSList and regenerate Materialious filters"
+            git push
+          else
+            echo "No changes to commit."
+          fi
