@@ -54,8 +54,9 @@ jobs:
           curl -fsSL -o upstream/aislist_warnlist.txt https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt
 
       - name: Incrementally resolve @handles to UC... channel IDs
+        env:
+          MAX_RESOLVE: ${{ github.event.inputs.max_resolve || '500' }}
         run: |
-          MAX_RESOLVE="${{ github.event.inputs.max_resolve || '500' }}"
           python3 resolve_handles.py personal_blocklist.txt upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -m handle_map.json --max-resolve "$MAX_RESOLVE" --workers 8 || true
 
       - name: Convert AiSList to Materialious content filters

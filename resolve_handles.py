@@ -40,7 +40,7 @@ def resolve_single_handle(handle: str, timeout: float = 10.0) -> str | None:
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            html = resp.read().decode("utf-8", errors="replace")
+            html = resp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
     except (urllib.error.URLError, TimeoutError, OSError):
         return None
 
@@ -98,7 +98,15 @@ def main(argv: list[str] | None = None) -> int:
     handle_map: dict[str, str] = {}
     if args.map_file.is_file():
         with args.map_file.open("r", encoding="utf-8") as fh:
-            handle_map = json.load(fh)
+            raw_map = json.load(fh)
+        if isinstance(raw_map, dict):
+            handle_map = {
+                k: v
+                for k, v in raw_map.items()
+                if isinstance(k, str)
+                and isinstance(v, str)
+                and re.match(r"^UC[A-Za-z0-9_-]{22}$", v)
+            }
 
     all_handles = collect_handles(args.inputs)
     pending = [h for h in all_handles if h not in handle_map]
