@@ -4,6 +4,9 @@ on:
   schedule:
     # Run daily at 06:00 UTC
     - cron: "0 6 * * *"
+  push:
+    branches: ["main"]
+    paths: ["personal_blocklist.txt"]
   workflow_dispatch:
     inputs:
       max_resolve:
@@ -53,13 +56,13 @@ jobs:
       - name: Incrementally resolve @handles to UC... channel IDs
         run: |
           MAX_RESOLVE="${{ github.event.inputs.max_resolve || '500' }}"
-          python3 resolve_handles.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -m handle_map.json --max-resolve "$MAX_RESOLVE" --workers 8 || true
+          python3 resolve_handles.py personal_blocklist.txt upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -m handle_map.json --max-resolve "$MAX_RESOLVE" --workers 8 || true
 
       - name: Convert AiSList to Materialious content filters
         run: |
           mkdir -p _site
-          python3 convert_aislist.py upstream/aislist_blocklist.txt --handle-map handle_map.json -o _site/materialious-blocklist.json
-          python3 convert_aislist.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt --handle-map handle_map.json -o _site/materialious-combined.json
+          python3 convert_aislist.py personal_blocklist.txt upstream/aislist_blocklist.txt --handle-map handle_map.json -o _site/materialious-blocklist.json
+          python3 convert_aislist.py personal_blocklist.txt upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt --handle-map handle_map.json -o _site/materialious-combined.json
           cat <<'EOF' > _site/index.html
           <!doctype html>
           <html lang="en">

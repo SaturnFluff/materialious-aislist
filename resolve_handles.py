@@ -19,6 +19,7 @@ CHANNEL_ID_PATTERNS = (
     re.compile(r'https://www\.youtube\.com/channel/(UC[A-Za-z0-9_-]{22})'),
 )
 HANDLE_RE = re.compile(r"^@[^\s/]+$")
+CHANNEL_URL_HANDLE_RE = re.compile(r"^https?://(?:www\.|m\.)?youtube\.com/(@[^\s/?#]+)(?:[/?#].*)?$")
 USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -60,6 +61,8 @@ def collect_handles(paths: list[Path]) -> list[str]:
         with path.open("r", encoding="utf-8", errors="replace") as fh:
             for raw in fh:
                 line = raw.strip()
+                if m := CHANNEL_URL_HANDLE_RE.match(line):
+                    line = m.group(1)
                 if HANDLE_RE.match(line) and line not in seen:
                     seen.add(line)
                     handles.append(line)

@@ -1,0 +1,10 @@
+! Personal YouTube channel blocklist (merged automatically into your Materialious filters)
+! Edit this file directly on GitHub and commit — GitHub Actions will rebuild & redeploy automatically.
+!
+! Supported formats (one per line):
+!   UCxxxxxxxxxxxxxxxxxxxxxx                 (YouTube channel ID — blocks videos & channels immediately)
+!   @ChannelHandle                           (YouTube handle — resolved to UC... ID on next build)
+!   https://www.youtube.com/channel/UC...    (Full channel URL)
+!   https://www.youtube.com/@ChannelHandle   (Full handle URL)
+!
+! Lines starting with ! or # are ignored.

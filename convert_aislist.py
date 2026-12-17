@@ -12,6 +12,17 @@ from pathlib import Path
 
 CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 HANDLE_RE = re.compile(r"^@[^\s/]+$")
+CHANNEL_URL_ID_RE = re.compile(r"^https?://(?:www\.|m\.)?youtube\.com/channel/(UC[A-Za-z0-9_-]{22})(?:[/?#].*)?$")
+CHANNEL_URL_HANDLE_RE = re.compile(r"^https?://(?:www\.|m\.)?youtube\.com/(@[^\s/?#]+)(?:[/?#].*)?$")
+
+
+def normalize_entry(line: str) -> str:
+    """Extract a UC... channel ID or @handle from a raw line or YouTube channel URL."""
+    if m := CHANNEL_URL_ID_RE.match(line):
+        return m.group(1)
+    if m := CHANNEL_URL_HANDLE_RE.match(line):
+        return m.group(1)
+    return line
 
 
 @dataclass
@@ -57,6 +68,8 @@ def parse_aislist_files(paths: list[Path], handle_map: dict[str, str] | None = N
                 if line.startswith("!") or line.startswith("#"):
                     stats.comment_lines += 1
                     continue
+
+                line = normalize_entry(line)
 
                 if CHANNEL_ID_RE.match(line):
                     if line in seen_ids:
