@@ -1,6 +1,6 @@
 # AiSList -> Materialious Content Filter
 
-Converts the community-maintained [Override92/AiSList](https://github.com/Override92/AiSList) YouTube AI-slop channel lists into [Materialious](https://github.com/Materialious/Materialious) `v2` content-filter JSON files (`materialious-blocklist.json` and `materialious-combined.json`).
+Converts the community-maintained [Override92/AiSList](https://github.com/Override92/AiSList) YouTube AI-slop channel lists into [Materialious](https://github.com/Materialious/Materialious) `v2` content-filter JSON files, published automatically via GitHub Pages.
 
 ## Credits & License
 
@@ -10,25 +10,25 @@ Converts the community-maintained [Override92/AiSList](https://github.com/Overri
 ## Import into Materialious
 
 1. Open Materialious -> **Settings** -> **Filters**.
-2. Paste one of these URLs into **Import Filters from URL** and click the checkmark:
+2. Paste one of these **GitHub Pages** URLs into **Import Filters from URL** and click the checkmark:
    - Blocklist only:
-     `https://raw.githubusercontent.com/SaturnFluff/materialious-aislist/main/materialious-blocklist.json`
+     `https://saturnfluff.github.io/materialious-aislist/materialious-blocklist.json`
    - Blocklist + Warnlist combined:
-     `https://raw.githubusercontent.com/SaturnFluff/materialious-aislist/main/materialious-combined.json`
-3. *(Optional)* Enable **Automatically update filter from URL** (the GitHub Action syncs daily at `06:00 UTC`).
+     `https://saturnfluff.github.io/materialious-aislist/materialious-combined.json`
+3. *(Optional)* Enable **Automatically update filter from URL** (rebuilt daily at `06:00 UTC`).
 
-## Local Conversion
+## Optimizations Implemented
+
+- **`in` operator (`Array.prototype.includes`)**: Uses Materialious's `in` operator with a nested array (`"values": [[...]]`) instead of `equals` so Materialious doesn't invoke `.toString()` on ~89k entries per feed item.
+- **GitHub Pages hosting (zero git-history bloat)**: Generated JSON files are deployed to GitHub Pages (gzip/brotli compressed + CORS enabled) rather than committed daily to `main`.
+- **Incremental `@handle` -> `UC...` resolution**: [resolve_handles.py](resolve_handles.py) incrementally resolves `@handles` to `UC...` channel IDs (cached in `handle_map.json` across CI runs). Resolved `UC...` IDs filter **both** `video` (`authorId`) and `channel` (`authorId`) items, while unresolved `@handles` fall back to `channel.channelHandle`.
+
+## Local Usage
 
 ```bash
-python3 convert_aislist.py aislist_blocklist.txt -o materialious-blocklist.json
-python3 convert_aislist.py aislist_blocklist.txt aislist_warnlist.txt -o materialious-combined.json
+# Optional: resolve @handles to UC... channel IDs incrementally
+python3 resolve_handles.py aislist_blocklist.txt -m handle_map.json --max-resolve 500
+
+# Convert to Materialious v2 JSON
+python3 convert_aislist.py aislist_blocklist.txt --handle-map handle_map.json -o materialious-blocklist.json
 ```
-
-Pass `--pretty` for 2-space indented JSON (larger file size).
-
-## Format Notes & Limitations
-
-- **@handles vs `UC...` channel IDs**: Upstream `AiSList` currently contains `@handle` entries (no `UC...` channel IDs). In Materialious (`src/lib/filtering/schemas.ts`), `ChannelSchema` supports `channelHandle`, while `VideoSchema` only has `authorId` (`UC...`) and `authorUrl` (`/channel/UC...`)—not `channelHandle`.
-  - `@handle` entries are mapped to `type: "channel"` (`field: "channelHandle"`, `operator: "equals"`).
-  - `UC...` channel IDs (if present) are mapped to both `type: "video"` and `type: "channel"` (`field: "authorId"`, `operator: "equals"`).
-- **Filter size**: `aislist_blocklist.txt` has ~89k entries (~1.6 MiB compact JSON). Materialious evaluates `condition.values.some(...)` per feed item in the browser.

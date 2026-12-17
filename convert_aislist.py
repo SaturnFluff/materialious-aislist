@@ -21,15 +21,30 @@ class ParseStats:
     comment_lines: int = 0
     channel_ids: list[str] = field(default_factory=list)
     handles: list[str] = field(default_factory=list)
+    resolved_handles: int = 0
     unmapped: list[str] = field(default_factory=list)
     duplicates: int = 0
 
 
-def parse_aislist_files(paths: list[Path]) -> ParseStats:
-    """Parse one or more AiSList text files into deduplicated channel IDs and handles."""
+def load_handle_map(path: Path | None) -> dict[str, str]:
+    """Load optional {@handle: UC...} mapping file."""
+    if path is None or not path.is_file():
+        return {}
+    with path.open("r", encoding="utf-8") as fh:
+        raw = json.load(fh)
+    return {
+        k: v
+        for k, v in raw.items()
+        if isinstance(k, str) and isinstance(v, str) and CHANNEL_ID_RE.match(v)
+    }
+
+
+def parse_aislist_files(paths: list[Path], handle_map: dict[str, str] | None = None) -> ParseStats:
+    """Parse AiSList text files into deduplicated channel IDs and unresolved handles."""
     stats = ParseStats()
     seen_ids: set[str] = set()
     seen_handles: set[str] = set()
+    resolved = handle_map or {}
 
     for path in paths:
         with path.open("r", encoding="utf-8", errors="replace") as fh:
@@ -50,7 +65,15 @@ def parse_aislist_files(paths: list[Path]) -> ParseStats:
                         seen_ids.add(line)
                         stats.channel_ids.append(line)
                 elif HANDLE_RE.match(line):
-                    if line in seen_handles:
+                    mapped_id = resolved.get(line) or resolved.get(line.lower())
+                    if mapped_id:
+                        if mapped_id in seen_ids:
+                            stats.duplicates += 1
+                        else:
+                            seen_ids.add(mapped_id)
+                            stats.channel_ids.append(mapped_id)
+                            stats.resolved_handles += 1
+                    elif line in seen_handles:
                         stats.duplicates += 1
                     else:
                         seen_handles.add(line)
@@ -62,9 +85,11 @@ def parse_aislist_files(paths: list[Path]) -> ParseStats:
 
 
 def build_materialious_filter(channel_ids: list[str], handles: list[str]) -> dict:
-    """Build a Materialious v2 content-filter document."""
+    """Build a Materialious v2 content-filter document using the `in` operator."""
     filter_by: list[dict] = []
 
+    # Materialious `in` uses Array.prototype.includes() on a nested array,
+    # avoiding per-element .toString() calls done by `equals`.
     if channel_ids:
         filter_by.append(
             {
@@ -72,8 +97,8 @@ def build_materialious_filter(channel_ids: list[str], handles: list[str]) -> dic
                 "conditions": [
                     {
                         "field": "authorId",
-                        "operator": "equals",
-                        "values": channel_ids,
+                        "operator": "in",
+                        "values": [channel_ids],
                         "note": "AiSList UC channel IDs (video feed)",
                     }
                 ],
@@ -85,8 +110,8 @@ def build_materialious_filter(channel_ids: list[str], handles: list[str]) -> dic
                 "conditions": [
                     {
                         "field": "authorId",
-                        "operator": "equals",
-                        "values": channel_ids,
+                        "operator": "in",
+                        "values": [channel_ids],
                         "note": "AiSList UC channel IDs (channel results)",
                     }
                 ],
@@ -95,16 +120,16 @@ def build_materialious_filter(channel_ids: list[str], handles: list[str]) -> dic
 
     if handles:
         # Materialious VideoSchema has no channelHandle field (authorUrl uses /channel/UC...),
-        # so @handle entries can only be mapped to ChannelSchema's channelHandle.
+        # so unresolved @handle entries only filter ChannelSchema's channelHandle.
         filter_by.append(
             {
                 "type": "channel",
                 "conditions": [
                     {
                         "field": "channelHandle",
-                        "operator": "equals",
-                        "values": handles,
-                        "note": "AiSList @handles (channel results only; VideoSchema lacks channelHandle)",
+                        "operator": "in",
+                        "values": [handles],
+                        "note": "AiSList unresolved @handles (channel results only)",
                     }
                 ],
             }
@@ -135,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Output JSON file path.",
     )
     parser.add_argument(
+        "--handle-map",
+        type=Path,
+        default=None,
+        help="Optional JSON file mapping @handles to UC... channel IDs.",
+    )
+    parser.add_argument(
         "--pretty",
         action="store_true",
         help="Pretty-print JSON with 2-space indentation (larger file size).",
@@ -147,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: input file not found: {p}", file=sys.stderr)
         return 1
 
-    stats = parse_aislist_files(args.inputs)
+    handle_map = load_handle_map(args.handle_map)
+    stats = parse_aislist_files(args.inputs, handle_map=handle_map)
     payload = build_materialious_filter(stats.channel_ids, stats.handles)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -164,8 +196,11 @@ def main(argv: list[str] | None = None) -> int:
         f"  Lines: {stats.total_lines} total, {stats.comment_lines} comments, "
         f"{stats.blank_lines} blank, {stats.duplicates} duplicates"
     )
-    print(f"  Mapped UC channel IDs (video + channel authorId): {len(stats.channel_ids)}")
-    print(f"  Mapped @handles (channel.channelHandle only):     {len(stats.handles)}")
+    print(
+        f"  Mapped UC channel IDs (video + channel authorId): {len(stats.channel_ids)} "
+        f"(from {stats.resolved_handles} resolved handles)"
+    )
+    print(f"  Unresolved @handles (channel.channelHandle only): {len(stats.handles)}")
     if stats.unmapped:
         print(f"  Unmapped entries ({len(stats.unmapped)}): {stats.unmapped[:10]}")
     else:

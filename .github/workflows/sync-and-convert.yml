@@ -1,26 +1,48 @@
-name: Sync AiSList and Convert for Materialious
+name: Sync AiSList and Deploy to GitHub Pages
 
 on:
   schedule:
     # Run daily at 06:00 UTC
     - cron: "0 6 * * *"
   workflow_dispatch:
+    inputs:
+      max_resolve:
+        description: "Max new @handles to resolve to UC... IDs this run (0 = unlimited)"
+        required: false
+        default: "500"
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 jobs:
-  sync-and-convert:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore @handle -> UC... cache
+        uses: actions/cache@v4
+        with:
+          path: handle_map.json
+          key: handle-map-${{ github.run_id }}
+          restore-keys: |
+            handle-map-
 
       - name: Fetch upstream AiSList lists
         run: |
@@ -28,23 +50,39 @@ jobs:
           curl -fsSL -o upstream/aislist_blocklist.txt https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt
           curl -fsSL -o upstream/aislist_warnlist.txt https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Incrementally resolve @handles to UC... channel IDs
+        run: |
+          MAX_RESOLVE="${{ github.event.inputs.max_resolve || '500' }}"
+          python3 resolve_handles.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -m handle_map.json --max-resolve "$MAX_RESOLVE" --workers 8 || true
 
       - name: Convert AiSList to Materialious content filters
         run: |
-          python3 convert_aislist.py upstream/aislist_blocklist.txt -o materialious-blocklist.json
-          python3 convert_aislist.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt -o materialious-combined.json
-          rm -rf upstream
+          mkdir -p _site
+          python3 convert_aislist.py upstream/aislist_blocklist.txt --handle-map handle_map.json -o _site/materialious-blocklist.json
+          python3 convert_aislist.py upstream/aislist_blocklist.txt upstream/aislist_warnlist.txt --handle-map handle_map.json -o _site/materialious-combined.json
+          cat <<'EOF' > _site/index.html
+          <!doctype html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>Materialious AiSList Filters</title></head>
+          <body>
+            <h1>Materialious AiSList Content Filters</h1>
+            <ul>
+              <li><a href="./materialious-blocklist.json">materialious-blocklist.json</a></li>
+              <li><a href="./materialious-combined.json">materialious-combined.json</a></li>
+            </ul>
+            <p>Derived from <a href="https://github.com/Override92/AiSList">Override92/AiSList</a> (<a href="https://aisloplist.com">aisloplist.com</a>) under <strong>CC BY-NC 4.0</strong>.</p>
+          </body>
+          </html>
+          EOF
 
-      - name: Commit and push changes
-        run: |
-          git add materialious-blocklist.json materialious-combined.json
-          if [ -n "$(git status --porcelain)" ]; then
-            git commit -m "chore: sync AiSList and regenerate Materialious filters"
-            git push
-          else
-            echo "No changes to commit."
-          fi
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
